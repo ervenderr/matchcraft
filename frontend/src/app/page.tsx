@@ -1,65 +1,133 @@
-import Image from "next/image";
+"use client";
+
+import { useState, useRef } from "react";
+import { fetchEventSource } from "@microsoft/fetch-event-source";
+import { JobInput } from "./components/JobInput";
+import { MatchScore } from "./components/MatchScore";
+import { SkillsList } from "./components/SkillsList";
+import { ResumeView } from "./components/ResumeView";
+import { CoverLetter } from "./components/CoverLetter";
+
+interface AnalysisResult {
+  match_score: number;
+  verdict: string;
+  summary: string;
+  strong_matches: string[];
+  skill_gaps: string[];
+  tailored_resume: string;
+  cover_letter_subject: string;
+  cover_letter_body: string;
+}
 
 export default function Home() {
+  const [input, setInput] = useState("");
+  const [state, setState] = useState<"idle" | "loading" | "done" | "error">("idle");
+  const [progress, setProgress] = useState("");
+  const [result, setResult] = useState<AnalysisResult | null>(null);
+  const [error, setError] = useState("");
+  const abortRef = useRef<AbortController | null>(null);
+
+  async function analyze() {
+    const trimmed = input.trim();
+    if (!trimmed) return;
+
+    // Reset state
+    setState("loading");
+    setProgress("Starting analysis...");
+    setResult(null);
+    setError("");
+
+    // Abort any previous request
+    abortRef.current?.abort();
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+
+    // Build request body: URL vs raw text
+    const body = trimmed.startsWith("http")
+      ? { url: trimmed }
+      : { text: trimmed };
+
+    await fetchEventSource("http://localhost:8000/analyze/stream", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: ctrl.signal,
+      openWhenHidden: true,
+
+      onmessage(ev) {
+        if (ev.event === "progress") {
+          setProgress(ev.data);
+        } else if (ev.event === "result") {
+          const parsed: AnalysisResult = JSON.parse(ev.data);
+          setResult(parsed);
+          setState("done");
+          ctrl.abort();
+        } else if (ev.event === "error") {
+          const parsed = JSON.parse(ev.data);
+          setError(parsed.detail || "Analysis failed");
+          setState("error");
+          ctrl.abort();
+        }
+      },
+
+      onerror() {
+        setError("Connection failed. Is the backend running?");
+        setState("error");
+        ctrl.abort();
+        throw new Error("stop retries");
+      },
+    });
+  }
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="mx-auto max-w-3xl space-y-8 px-4 py-8">
+      <header>
+        <h1 className="text-3xl font-bold text-gray-900">
+          Job Application Analyzer
+        </h1>
+        <p className="mt-1 text-sm text-gray-500">
+          Paste a job posting to get a match score, tailored resume, and cover letter.
+        </p>
+      </header>
+
+      <JobInput
+        input={input}
+        setInput={setInput}
+        onAnalyze={analyze}
+        isLoading={state === "loading"}
+      />
+
+      {state === "loading" && (
+        <div className="flex items-center justify-center gap-3 py-8">
+          <div className="h-6 w-6 animate-spin rounded-full border-4 border-gray-200 border-t-blue-600" />
+          <span className="text-sm text-gray-600">{progress}</span>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      )}
+
+      {state === "error" && (
+        <div className="rounded-lg border border-red-200 bg-red-50 p-4">
+          <p className="text-sm text-red-700">{error}</p>
         </div>
-      </main>
-    </div>
+      )}
+
+      {state === "done" && result && (
+        <>
+          <MatchScore
+            score={result.match_score}
+            verdict={result.verdict}
+            summary={result.summary}
+          />
+          <SkillsList
+            strongMatches={result.strong_matches}
+            skillGaps={result.skill_gaps}
+          />
+          <ResumeView resume={result.tailored_resume} />
+          <CoverLetter
+            subject={result.cover_letter_subject}
+            body={result.cover_letter_body}
+          />
+        </>
+      )}
+    </main>
   );
 }
