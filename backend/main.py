@@ -1,8 +1,11 @@
+import json
+
 import httpx
 import ollama
 import uvicorn
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from sse_starlette.sse import EventSourceResponse, ServerSentEvent
 
 from llm_client import analyze_job
 from models import AnalyzeRequest, AnalysisResponse
@@ -49,6 +52,51 @@ async def analyze(request: AnalyzeRequest):
         )
 
     return result
+
+
+@app.post("/analyze/stream")
+async def analyze_stream(request: AnalyzeRequest):
+    async def event_generator():
+        if not request.url and not request.text:
+            yield ServerSentEvent(
+                data=json.dumps({"error": "Provide url or text"}),
+                event="error",
+            )
+            return
+
+        if request.url:
+            yield ServerSentEvent(
+                data="Scraping job posting...", event="progress"
+            )
+            try:
+                job_text = await scrape_job_posting(request.url)
+            except (httpx.HTTPError, httpx.InvalidURL) as exc:
+                yield ServerSentEvent(
+                    data=json.dumps(
+                        {"error": f"Failed to scrape URL: {exc}"}
+                    ),
+                    event="error",
+                )
+                return
+        else:
+            job_text = request.text[:6000]
+
+        yield ServerSentEvent(
+            data="Analyzing skills and experience...", event="progress"
+        )
+
+        try:
+            result = await analyze_job(job_text)
+        except ollama.ResponseError as exc:
+            yield ServerSentEvent(
+                data=json.dumps({"error": f"LLM analysis failed: {exc}"}),
+                event="error",
+            )
+            return
+
+        yield ServerSentEvent(data=result.model_dump_json(), event="result")
+
+    return EventSourceResponse(event_generator())
 
 
 if __name__ == "__main__":
