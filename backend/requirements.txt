@@ -1,0 +1,6 @@
+fastapi
+uvicorn
+ollama
+httpx
+beautifulsoup4
+python-dotenv
