@@ -1,14 +1,15 @@
 import json
 
 import httpx
-import ollama
 import uvicorn
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import Response
 from sse_starlette.sse import EventSourceResponse, ServerSentEvent
 
 from llm_client import analyze_job
 from models import AnalyzeRequest, AnalysisResponse
+from pdf_generator import generate_resume_pdf
 from scraper import scrape_job_posting
 
 app = FastAPI(title="Job Application Analyzer")
@@ -46,7 +47,7 @@ async def analyze(request: AnalyzeRequest):
     # Analyze with LLM
     try:
         result = await analyze_job(job_text)
-    except ollama.ResponseError as exc:
+    except (httpx.HTTPStatusError, KeyError, ValueError) as exc:
         raise HTTPException(
             status_code=502, detail=f"LLM analysis failed: {exc}"
         )
@@ -87,7 +88,7 @@ async def analyze_stream(request: AnalyzeRequest):
 
         try:
             result = await analyze_job(job_text)
-        except ollama.ResponseError as exc:
+        except (httpx.HTTPStatusError, KeyError, ValueError) as exc:
             yield ServerSentEvent(
                 data=json.dumps({"error": f"LLM analysis failed: {exc}"}),
                 event="error",
@@ -97,6 +98,20 @@ async def analyze_stream(request: AnalyzeRequest):
         yield ServerSentEvent(data=result.model_dump_json(), event="result")
 
     return EventSourceResponse(event_generator())
+
+
+@app.post("/resume/pdf")
+async def resume_pdf(data: dict):
+    """Generate a PDF resume from structured resume data."""
+    try:
+        pdf_bytes = generate_resume_pdf(data)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"PDF generation failed: {exc}")
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": "attachment; filename=tailored-resume.pdf"},
+    )
 
 
 if __name__ == "__main__":
