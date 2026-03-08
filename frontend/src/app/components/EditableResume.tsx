@@ -21,6 +21,37 @@ interface EditingField {
   bulletIndex?: number;
 }
 
+function resumeDataToText(data: ResumeData): string {
+  const lines: string[] = [];
+  lines.push(data.name);
+  if (data.contact) lines.push(data.contact);
+  lines.push("");
+
+  for (const section of data.sections) {
+    lines.push(section.title);
+    for (const entry of section.entries) {
+      if (entry.org) {
+        const orgLine = entry.location
+          ? `${entry.org}  ${entry.location}`
+          : entry.org;
+        lines.push(orgLine);
+      }
+      if (entry.role) {
+        const roleLine = entry.dates
+          ? `${entry.role}  ${entry.dates}`
+          : entry.role;
+        lines.push(roleLine);
+      }
+      for (const bullet of entry.bullets) {
+        lines.push(`- ${bullet}`);
+      }
+      lines.push("");
+    }
+  }
+
+  return lines.join("\n").trimEnd();
+}
+
 export function EditableResume({ resumeText, onDataChange }: EditableResumeProps) {
   const [resumeData, setResumeData] = useState<ResumeData>(() =>
     parseResume(resumeText)
@@ -30,6 +61,7 @@ export function EditableResume({ resumeText, onDataChange }: EditableResumeProps
   );
   const [editingField, setEditingField] = useState<EditingField | null>(null);
   const [hasEdits, setHasEdits] = useState(false);
+  const [pdfLoading, setPdfLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
 
   // Re-parse when resumeText changes (new analysis)
@@ -101,6 +133,34 @@ export function EditableResume({ resumeText, onDataChange }: EditableResumeProps
     setResumeData(JSON.parse(JSON.stringify(originalData)) as ResumeData);
     setHasEdits(false);
     setEditingField(null);
+  }
+
+  async function handleExportPdf() {
+    setPdfLoading(true);
+    try {
+      const response = await fetch("http://localhost:8000/resume/pdf", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(resumeData),
+      });
+      if (!response.ok) {
+        throw new Error(`PDF generation failed: ${response.statusText}`);
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "tailored-resume.pdf";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error("Export PDF error:", err);
+      alert("Failed to generate PDF. Is the backend running?");
+    } finally {
+      setPdfLoading(false);
+    }
   }
 
   function isEditing(
@@ -258,13 +318,17 @@ export function EditableResume({ resumeText, onDataChange }: EditableResumeProps
             </button>
           )}
           <button
-            onClick={() => console.log("Export PDF clicked", resumeData)}
-            className="rounded bg-green-600 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-green-700"
+            onClick={handleExportPdf}
+            disabled={pdfLoading}
+            className="inline-flex items-center gap-1 rounded bg-green-600 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-green-700 disabled:opacity-60"
           >
-            Export PDF
+            {pdfLoading && (
+              <div className="h-3 w-3 animate-spin rounded-full border-2 border-white border-t-transparent" />
+            )}
+            {pdfLoading ? "Generating..." : "Export PDF"}
           </button>
           <ExportButtons
-            text={resumeText}
+            text={resumeDataToText(resumeData)}
             filename="tailored-resume.txt"
             label="Tailored Resume"
           />

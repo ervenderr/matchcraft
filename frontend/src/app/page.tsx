@@ -5,7 +5,7 @@ import { fetchEventSource } from "@microsoft/fetch-event-source";
 import { JobInput } from "./components/JobInput";
 import { MatchScore } from "./components/MatchScore";
 import { SkillsList } from "./components/SkillsList";
-import { ResumeView } from "./components/ResumeView";
+import { EditableResume } from "./components/EditableResume";
 import { CoverLetter } from "./components/CoverLetter";
 
 interface AnalysisResult {
@@ -121,7 +121,7 @@ export default function Home() {
             strongMatches={result.strong_matches}
             skillGaps={result.skill_gaps}
           />
-          <ResumeView resume={result.tailored_resume} />
+          <EditableResume resumeText={result.tailored_resume} />
           <CoverLetter
             subject={result.cover_letter_subject}
             body={result.cover_letter_body}
