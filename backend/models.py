@@ -6,6 +6,7 @@ from pydantic import BaseModel
 class AnalyzeRequest(BaseModel):
     url: Optional[str] = None
     text: Optional[str] = None
+    resume_text: Optional[str] = None
 
 
 class AnalysisResponse(BaseModel):

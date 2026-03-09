@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Job Application Analyzer",
-  description: "Analyze job postings against your resume",
+  title: "MatchCraft - AI Job Application Analyzer",
+  description: "Drop your resume, paste a job post, get a match score, tailored resume, and cover letter in seconds",
 };
 
 export default function RootLayout({
@@ -25,7 +25,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased bg-gray-50`}
+        className={`${geistSans.variable} ${geistMono.variable} antialiased bg-slate-50`}
       >
         {children}
       </body>

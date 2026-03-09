@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+backend/venv/
+backend/__pycache__/
+
+# Environment
+.env
+backend/.env
+
+# IDE / Tools
+.claude/
+.planning/
+
+# Build
+.next/
+*.pyc
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Misc
+image.png

@@ -64,7 +64,6 @@ export function EditableResume({ resumeText, onDataChange }: EditableResumeProps
   const [pdfLoading, setPdfLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
 
-  // Re-parse when resumeText changes (new analysis)
   useEffect(() => {
     const parsed = parseResume(resumeText);
     setResumeData(parsed);
@@ -73,12 +72,10 @@ export function EditableResume({ resumeText, onDataChange }: EditableResumeProps
     setHasEdits(false);
   }, [resumeText]);
 
-  // Notify parent of data changes
   useEffect(() => {
     onDataChange?.(resumeData);
   }, [resumeData, onDataChange]);
 
-  // Focus input when editing starts
   useEffect(() => {
     if (editingField && inputRef.current) {
       inputRef.current.focus();
@@ -195,7 +192,7 @@ export function EditableResume({ resumeText, onDataChange }: EditableResumeProps
             ref={(el) => { inputRef.current = el; }}
             type="text"
             defaultValue={text}
-            className="w-full rounded border border-blue-300 px-1 py-0.5 text-sm text-gray-700 outline-none focus:ring-2 focus:ring-blue-200"
+            className="w-full rounded-lg border border-indigo-300 bg-indigo-50/30 px-2 py-1 text-[12px] text-slate-700 outline-none focus:ring-2 focus:ring-indigo-200"
             onBlur={handleBlur}
             onKeyDown={(e) => handleKeyDown(e, true)}
           />
@@ -205,8 +202,8 @@ export function EditableResume({ resumeText, onDataChange }: EditableResumeProps
         <textarea
           ref={(el) => { inputRef.current = el; }}
           defaultValue={text}
-          rows={Math.max(2, Math.ceil(text.length / 80))}
-          className="w-full rounded border border-blue-300 px-1 py-0.5 text-sm text-gray-700 outline-none focus:ring-2 focus:ring-blue-200"
+          rows={Math.max(2, Math.ceil(text.length / 70))}
+          className="w-full rounded-lg border border-indigo-300 bg-indigo-50/30 px-2 py-1 text-[12px] text-slate-700 outline-none focus:ring-2 focus:ring-indigo-200"
           onBlur={handleBlur}
           onKeyDown={(e) => handleKeyDown(e, false)}
         />
@@ -215,10 +212,11 @@ export function EditableResume({ resumeText, onDataChange }: EditableResumeProps
 
     return (
       <span
-        className="cursor-pointer rounded px-1 -mx-1 transition-colors hover:bg-blue-50"
+        className="cursor-pointer rounded px-0.5 -mx-0.5 transition-all hover:bg-indigo-50 hover:text-indigo-900"
         onClick={() =>
           handleEdit({ section: sectionIdx, entry: entryIdx, field, bulletIndex: bulletIdx })
         }
+        title="Click to edit"
       >
         {text}
       </span>
@@ -235,34 +233,31 @@ export function EditableResume({ resumeText, onDataChange }: EditableResumeProps
       sectionTitle === "TECHNICAL SKILLS" || sectionTitle === "SKILLS";
 
     return (
-      <div key={entryIdx} className="mb-3">
-        {/* Org / Location line */}
+      <div key={entryIdx} className="mb-2.5">
         {entry.org && (
           <div className="flex justify-between">
-            <span className="font-semibold text-gray-900">{entry.org}</span>
+            <span className="text-[12px] font-semibold text-slate-900">{entry.org}</span>
             {entry.location && (
-              <span className="text-gray-600">{entry.location}</span>
+              <span className="text-[11px] text-slate-400">{entry.location}</span>
             )}
           </div>
         )}
 
-        {/* Role / Dates line */}
         {entry.role && (
           <div className="flex justify-between">
-            <span className="italic text-gray-700">
+            <span className="text-[12px] italic text-slate-600">
               {renderEditableText(entry.role, sectionIdx, entryIdx, "role")}
             </span>
             {entry.dates && (
-              <span className="text-gray-600">{entry.dates}</span>
+              <span className="text-[11px] text-slate-400">{entry.dates}</span>
             )}
           </div>
         )}
 
-        {/* Bullets */}
         {entry.bullets.length > 0 && (
-          <ul className={isSkills ? "mt-1 space-y-0.5" : "mt-1 list-disc space-y-1 pl-5"}>
+          <ul className={isSkills ? "mt-0.5 space-y-0" : "mt-1 list-disc space-y-0.5 pl-4"}>
             {entry.bullets.map((bullet, bIdx) => (
-              <li key={bIdx} className="text-sm text-gray-700">
+              <li key={bIdx} className="text-[12px] leading-relaxed text-slate-600">
                 {renderEditableText(
                   bullet,
                   sectionIdx,
@@ -280,8 +275,8 @@ export function EditableResume({ resumeText, onDataChange }: EditableResumeProps
 
   function renderSection(section: ResumeSection, sectionIdx: number) {
     return (
-      <div key={sectionIdx} className="mb-4">
-        <h3 className="mb-2 border-b border-gray-300 pb-1 text-sm font-bold uppercase tracking-wide text-gray-900">
+      <div key={sectionIdx} className="mb-3">
+        <h3 className="mb-1.5 border-b border-slate-200 pb-0.5 text-[11px] font-bold uppercase tracking-wider text-slate-800">
           {section.title}
         </h3>
         {section.entries.map((entry, entryIdx) =>
@@ -292,40 +287,44 @@ export function EditableResume({ resumeText, onDataChange }: EditableResumeProps
   }
 
   return (
-    <section className="w-full rounded-lg bg-white p-6 shadow">
-      <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-gray-900">Tailored Resume</h2>
+    <div className="document-panel">
+      {/* Header */}
+      <div className="document-header">
         <div className="flex items-center gap-2">
+          <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-violet-50">
+            <svg className="h-3.5 w-3.5 text-violet-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={1.5}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
+            </svg>
+          </div>
+          <h2 className="text-[13px] font-bold text-slate-900">Tailored Resume</h2>
           {hasEdits && (
-            <button
-              onClick={resetToOriginal}
-              className="flex items-center gap-1 rounded px-2 py-1 text-xs text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700"
-            >
-              <svg
-                className="h-3 w-3"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M3 10h10a5 5 0 015 5v2M3 10l4-4m-4 4l4 4"
-                />
+            <button onClick={resetToOriginal} className="btn-toolbar ml-1 text-[11px]">
+              <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h10a5 5 0 015 5v2M3 10l4-4m-4 4l4 4" />
               </svg>
-              Reset to Original
+              Reset
             </button>
           )}
+        </div>
+        <div className="flex items-center gap-1.5">
           <button
             onClick={handleExportPdf}
             disabled={pdfLoading}
-            className="inline-flex items-center gap-1 rounded bg-green-600 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-green-700 disabled:opacity-60"
+            className="btn-primary inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-60"
           >
-            {pdfLoading && (
-              <div className="h-3 w-3 animate-spin rounded-full border-2 border-white border-t-transparent" />
+            {pdfLoading ? (
+              <>
+                <div className="h-3 w-3 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                <span className="hidden sm:inline">Generating...</span>
+              </>
+            ) : (
+              <>
+                <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                PDF
+              </>
             )}
-            {pdfLoading ? "Generating..." : "Export PDF"}
           </button>
           <ExportButtons
             text={resumeDataToText(resumeData)}
@@ -336,26 +335,21 @@ export function EditableResume({ resumeText, onDataChange }: EditableResumeProps
       </div>
 
       {/* Resume content */}
-      <div className="space-y-2">
-        {/* Name */}
-        <h3 className="text-center text-lg font-bold text-gray-900">
+      <div className="document-body">
+        <h3 className="text-center text-sm font-bold text-slate-900">
           {resumeData.name}
         </h3>
-
-        {/* Contact */}
         {resumeData.contact && (
-          <p className="text-center text-xs text-gray-600">
+          <p className="text-center text-[11px] text-slate-400 mt-0.5">
             {resumeData.contact}
           </p>
         )}
-
-        {/* Sections */}
         <div className="mt-4">
           {resumeData.sections.map((section, idx) =>
             renderSection(section, idx)
           )}
         </div>
       </div>
-    </section>
+    </div>
   );
 }
