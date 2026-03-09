@@ -5,7 +5,9 @@ backend/__pycache__/
 
 # Environment
 .env
+.env.local
 backend/.env
+frontend/.env.local
 
 # IDE / Tools
 .claude/

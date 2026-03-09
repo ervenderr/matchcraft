@@ -24,16 +24,27 @@ export function ResumeUpload({
 
   const hasResume = resumeSource !== "none" && resumeText.length > 0;
 
+  const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
+
   async function handleFile(file: File) {
     if (!file.name.toLowerCase().endsWith(".pdf")) {
       alert("Please upload a PDF file.");
       return;
     }
+    if (file.type && file.type !== "application/pdf") {
+      alert("Please upload a valid PDF file.");
+      return;
+    }
+    if (file.size > MAX_FILE_SIZE) {
+      alert("File too large. Maximum size is 10 MB.");
+      return;
+    }
     setUploading(true);
     try {
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
       const formData = new FormData();
       formData.append("file", file);
-      const resp = await fetch("http://localhost:8000/resume/parse", {
+      const resp = await fetch(`${apiUrl}/resume/parse`, {
         method: "POST",
         body: formData,
       });

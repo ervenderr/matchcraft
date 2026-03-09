@@ -55,7 +55,9 @@ export default function Home() {
 
     const body = { ...jobData, resume_text: resumeText };
 
-    await fetchEventSource("http://localhost:8000/analyze/stream", {
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
+    await fetchEventSource(`${apiUrl}/analyze/stream`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
