@@ -1,3 +1,4 @@
+import asyncio
 import json
 import os
 
@@ -49,6 +50,10 @@ Analyze the job posting against the candidate's resume and return your structure
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
 
+MAX_RETRIES = 3
+RETRY_BACKOFF = [2, 5, 10]  # seconds
+
+
 async def analyze_job(job_text: str, resume_text: str) -> AnalysisResponse:
     """Analyze a job posting against the provided resume using OpenRouter."""
     user_message = USER_PROMPT_TEMPLATE.format(
@@ -56,23 +61,35 @@ async def analyze_job(job_text: str, resume_text: str) -> AnalysisResponse:
         job_text=job_text,
     )
 
+    last_exc = None
     async with httpx.AsyncClient(timeout=120.0) as client:
-        resp = await client.post(
-            OPENROUTER_URL,
-            headers={
-                "Authorization": f"Bearer {os.environ['OPENROUTER_API_KEY']}",
-                "Content-Type": "application/json",
-            },
-            json={
-                "model": "mistralai/mistral-small-3.1-24b-instruct:free",
-                "messages": [
-                    {"role": "system", "content": SYSTEM_PROMPT},
-                    {"role": "user", "content": user_message},
-                ],
-                "response_format": {"type": "json_object"},
-            },
-        )
-        resp.raise_for_status()
+        for attempt in range(MAX_RETRIES):
+            resp = await client.post(
+                OPENROUTER_URL,
+                headers={
+                    "Authorization": f"Bearer {os.environ['OPENROUTER_API_KEY']}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": "mistralai/mistral-small-3.1-24b-instruct:free",
+                    "messages": [
+                        {"role": "system", "content": SYSTEM_PROMPT},
+                        {"role": "user", "content": user_message},
+                    ],
+                    "response_format": {"type": "json_object"},
+                },
+            )
+            if resp.status_code == 429:
+                wait = RETRY_BACKOFF[min(attempt, len(RETRY_BACKOFF) - 1)]
+                last_exc = httpx.HTTPStatusError(
+                    f"429 Too Many Requests", request=resp.request, response=resp
+                )
+                await asyncio.sleep(wait)
+                continue
+            resp.raise_for_status()
+            break
+        else:
+            raise last_exc
 
     data = resp.json()
     content = data["choices"][0]["message"]["content"]
